@@ -58,6 +58,9 @@ class _Picked {
 }
 
 class AstraTest {
+  /// This SDK's version (set by sdks/publish.sh).
+  static const version = '0.1.1';
+
   AstraTest._();
 
   static String? _key;
@@ -109,7 +112,7 @@ class AstraTest {
       };
     }
     if (options.appVersion != null) {
-      _post('/v1/builds', {'key': key, 'platform': _platform, 'version': options.appVersion, 'build': options.build ?? ''}).catchError((_) => <String, dynamic>{});
+      _post('/v1/builds', {'key': key, 'platform': _platform, 'version': options.appVersion, 'build': options.build ?? '', 'sdk': 'flutter', 'sdkVersion': AstraTest.version}).catchError((_) => <String, dynamic>{});
     }
   }
 
