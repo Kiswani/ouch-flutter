@@ -1,6 +1,6 @@
 name: astra_test
 description: In-app bug reporting for Astra Test. Testers report from inside your app; a screenshot, requests, logs and device details are attached.
-version: 0.1.0
+version: 0.1.1
 homepage: https://astratest.dev
 repository: https://github.com/Kiswani/astra-test-flutter
 topics: [bug-reporting, feedback, testing, uat]
