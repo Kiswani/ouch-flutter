@@ -1,8 +1,8 @@
-name: astra_test
-description: In-app bug reporting for Astra Test. Testers report from inside your app; a screenshot, requests, logs and device details are attached.
-version: 0.1.1
-homepage: https://astratest.dev
-repository: https://github.com/Kiswani/astra-test-flutter
+name: ouch
+description: In-app bug reporting for Ouch. Testers report from inside your app; a screenshot, requests, logs and device details are attached.
+version: 0.3.0
+homepage: https://ouch.dev
+repository: https://github.com/Kiswani/ouch-flutter
 topics: [bug-reporting, feedback, testing, uat]
 
 environment:

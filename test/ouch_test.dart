@@ -1,5 +1,5 @@
-import 'package:astra_test/astra_test.dart';
-import 'package:astra_test/src/capture.dart';
+import 'package:ouch/ouch.dart';
+import 'package:ouch/src/capture.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,10 +20,10 @@ void main() {
   });
 
   testWidgets('shows the Report button and opens the sheet', (t) async {
-    AstraTest.start(key: 'pk_test_0123456789abcdef01234567', options: const AstraTestOptions(captureNetwork: false, captureLogs: false));
-    await t.pumpWidget(const MaterialApp(builder: AstraTest.builder, home: Scaffold(body: Center(child: Text('Checkout')))));
+    Ouch.start(key: 'pk_test_0123456789abcdef01234567', options: const OuchOptions(captureNetwork: false, captureLogs: false));
+    await t.pumpWidget(const MaterialApp(builder: Ouch.builder, home: Scaffold(body: Center(child: Text('Checkout')))));
     expect(find.text('✦  Report'), findsOneWidget);
-    await t.runAsync(() async => AstraTest.showReport());
+    await t.runAsync(() async => Ouch.showReport());
     await t.pumpAndSettle();
     expect(find.text('Report an issue'), findsOneWidget);
     expect(find.text('Send report'), findsOneWidget);

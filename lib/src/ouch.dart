@@ -14,8 +14,8 @@ import 'capture.dart';
 const _cobalt = Color(0xFF2F55D4);
 const _midnight = Color(0xFF0E1A3D);
 
-class AstraTestOptions {
-  const AstraTestOptions({this.appVersion, this.build, this.showButton, this.captureNetwork = true, this.captureLogs = true, this.host = 'https://astratest.dev'});
+class OuchOptions {
+  const OuchOptions({this.appVersion, this.build, this.showButton, this.captureNetwork = true, this.captureLogs = true, this.host = 'https://ouch.dev'});
 
   /// Your app's version, such as "1.4.0". Shown on reports and used to tell which build a fix ships in.
   final String? appVersion;
@@ -36,16 +36,16 @@ class AstraTestOptions {
   final String host;
 }
 
-class AstraSentReport {
-  const AstraSentReport(this.ref, this.url, this.title);
+class OuchSentReport {
+  const OuchSentReport(this.ref, this.url, this.title);
   final String ref;
   final String? url;
   final String? title;
 }
 
 /// Blacks out its child in report screenshots, for anything private. Password fields are always hidden.
-class AstraPrivate extends StatelessWidget {
-  const AstraPrivate({super.key, required this.child});
+class OuchPrivate extends StatelessWidget {
+  const OuchPrivate({super.key, required this.child});
   final Widget child;
   @override
   Widget build(BuildContext context) => child;
@@ -57,14 +57,14 @@ class _Picked {
   final String? text;
 }
 
-class AstraTest {
+class Ouch {
   /// This SDK's version (set by sdks/publish.sh).
-  static const version = '0.1.1';
+  static const version = '0.3.0';
 
-  AstraTest._();
+  Ouch._();
 
   static String? _key;
-  static AstraTestOptions _options = const AstraTestOptions();
+  static OuchOptions _options = const OuchOptions();
   static Map<String, String> _reporter = {};
   static String? _testCase;
   static String? _screen;
@@ -72,8 +72,8 @@ class AstraTest {
   static final _shotKey = GlobalKey();
   static final _layerKey = GlobalKey<_LayerState>();
 
-  /// Starts Astra Test and runs your app, so prints and uncaught errors are captured too.
-  static void runApp(Widget app, {required String key, AstraTestOptions options = const AstraTestOptions()}) {
+  /// Starts Ouch and runs your app, so prints and uncaught errors are captured too.
+  static void runApp(Widget app, {required String key, OuchOptions options = const OuchOptions()}) {
     runZonedGuarded(() {
       WidgetsFlutterBinding.ensureInitialized();
       start(key: key, options: options);
@@ -87,18 +87,18 @@ class AstraTest {
     }));
   }
 
-  /// Starts Astra Test. Use [runApp] instead to capture print() too. Then add [builder] to your MaterialApp.
-  static void start({required String key, AstraTestOptions options = const AstraTestOptions()}) {
+  /// Starts Ouch. Use [runApp] instead to capture print() too. Then add [builder] to your MaterialApp.
+  static void start({required String key, OuchOptions options = const OuchOptions()}) {
     if (_started) return;
     if (!RegExp(r'^pk_(test|live)_[0-9a-f]{24}$').hasMatch(key)) {
-      debugPrint("[AstraTest] That isn't a project key. Copy it from SDK setup in Astra Test.");
+      debugPrint("[Ouch] That isn't a project key. Copy it from SDK setup in Ouch.");
       return;
     }
     _started = true;
     _key = key;
     _options = options;
     Capture.ownHost = Uri.parse(options.host).host;
-    if (options.captureNetwork) HttpOverrides.global = AstraHttpOverrides(HttpOverrides.current);
+    if (options.captureNetwork) HttpOverrides.global = OuchHttpOverrides(HttpOverrides.current);
     if (options.captureLogs) {
       final dp = debugPrint;
       debugPrint = (String? m, {int? wrapWidth}) {
@@ -112,7 +112,7 @@ class AstraTest {
       };
     }
     if (options.appVersion != null) {
-      _post('/v1/builds', {'key': key, 'platform': _platform, 'version': options.appVersion, 'build': options.build ?? '', 'sdk': 'flutter', 'sdkVersion': AstraTest.version}).catchError((_) => <String, dynamic>{});
+      _post('/v1/builds', {'key': key, 'platform': _platform, 'version': options.appVersion, 'build': options.build ?? '', 'sdk': 'flutter', 'sdkVersion': Ouch.version}).catchError((_) => <String, dynamic>{});
     }
   }
 
@@ -123,7 +123,7 @@ class AstraTest {
   static void identify({String? id, String? email, String? name}) =>
       _reporter = {if (id != null) 'id': id, if (email != null) 'email': email, if (name != null) 'name': name};
 
-  /// The test case being run, such as "UAT-02".
+  /// The test case being run, such as "UOU-02".
   static void setTestCase(String? ref) => _testCase = ref;
 
   /// The screen the user is on, such as "Checkout".
@@ -136,11 +136,11 @@ class AstraTest {
   static void showReport() => _layerKey.currentState?.open();
 
   /// Sends a report without the sheet, for example from your own feedback form.
-  static Future<AstraSentReport> send(String description) async => _send(description, null, await _layerKey.currentState?.capture());
+  static Future<OuchSentReport> send(String description) async => _send(description, null, await _layerKey.currentState?.capture());
 
   static String get _platform => kIsWeb ? 'web' : Platform.operatingSystem; // ios, android, macos, windows, linux
 
-  static Future<AstraSentReport> _send(String description, _Picked? picked, Uint8List? png) async {
+  static Future<OuchSentReport> _send(String description, _Picked? picked, Uint8List? png) async {
     final view = ui.PlatformDispatcher.instance.implicitView;
     final size = view == null ? null : view.physicalSize / view.devicePixelRatio;
     final screen = _screen ?? 'App';
@@ -166,7 +166,7 @@ class AstraTest {
     final j = await _post('/v1/reports', body);
     final ref = j['ref'] as String?;
     if (ref == null) throw Exception(j['error'] ?? "Couldn't send the report");
-    return AstraSentReport(ref, j['url'] as String?, j['title'] as String?);
+    return OuchSentReport(ref, j['url'] as String?, j['title'] as String?);
   }
 
   static Future<Map<String, dynamic>> _post(String path, Map<String, Object?> body) async {
@@ -203,13 +203,13 @@ class _LayerState extends State<_Layer> {
   final text = TextEditingController();
   bool sending = false;
   String? error;
-  AstraSentReport? sent;
+  OuchSentReport? sent;
   Offset? buttonPos;
 
-  bool get _showButton => AstraTest._started && (AstraTest._options.showButton ?? (AstraTest._key?.startsWith('pk_test_') ?? false));
+  bool get _showButton => Ouch._started && (Ouch._options.showButton ?? (Ouch._key?.startsWith('pk_test_') ?? false));
 
   Future<void> open() async {
-    if (!AstraTest._started || mode != _Mode.idle) return;
+    if (!Ouch._started || mode != _Mode.idle) return;
     shot = await capture();
     setState(() {
       mode = _Mode.sheet;
@@ -224,7 +224,7 @@ class _LayerState extends State<_Layer> {
   void close() => setState(() => mode = _Mode.idle);
 
   Future<Uint8List?> capture() async {
-    final b = AstraTest._shotKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    final b = Ouch._shotKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (b == null || !b.hasSize) return null;
     const ratio = 1.5;
     final img = await b.toImage(pixelRatio: ratio);
@@ -248,7 +248,7 @@ class _LayerState extends State<_Layer> {
     final rects = <Rect>[];
     void visit(Element e) {
       final w = e.widget;
-      final secret = w is AstraPrivate || (w is EditableText && w.obscureText);
+      final secret = w is OuchPrivate || (w is EditableText && w.obscureText);
       if (secret) {
         final ro = e.renderObject;
         if (ro is RenderBox && ro.hasSize && ro.attached) {
@@ -259,12 +259,12 @@ class _LayerState extends State<_Layer> {
       e.visitChildren(visit);
     }
 
-    AstraTest._shotKey.currentContext?.visitChildElements(visit);
+    Ouch._shotKey.currentContext?.visitChildElements(visit);
     return rects;
   }
 
   void _pickAt(Offset global) {
-    final boundary = AstraTest._shotKey.currentContext?.findRenderObject() as RenderBox?;
+    final boundary = Ouch._shotKey.currentContext?.findRenderObject() as RenderBox?;
     Element? best;
     Rect? bestRect;
     void visit(Element e) {
@@ -280,7 +280,7 @@ class _LayerState extends State<_Layer> {
       e.visitChildren(visit);
     }
 
-    AstraTest._shotKey.currentContext?.visitChildElements(visit);
+    Ouch._shotKey.currentContext?.visitChildElements(visit);
     if (best != null) {
       final w = best!.widget;
       final k = w.key is ValueKey ? '#${(w.key as ValueKey).value}' : '';
@@ -319,7 +319,7 @@ class _LayerState extends State<_Layer> {
       error = null;
     });
     try {
-      final s = await AstraTest._send(t, picked, shot);
+      final s = await Ouch._send(t, picked, shot);
       setState(() => sent = s);
     } catch (e) {
       setState(() => error = e.toString().replaceFirst('Exception: ', ''));
@@ -332,7 +332,7 @@ class _LayerState extends State<_Layer> {
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     return Stack(children: [
-      RepaintBoundary(key: AstraTest._shotKey, child: widget.child),
+      RepaintBoundary(key: Ouch._shotKey, child: widget.child),
       if (_showButton && mode == _Mode.idle)
         Positioned(
           left: buttonPos?.dx,

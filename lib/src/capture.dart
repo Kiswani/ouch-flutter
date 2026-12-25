@@ -40,7 +40,7 @@ class Capture {
 
   static void log(String level, String message) {
     final m = message.length > 2000 ? message.substring(0, 2000) : message;
-    if (m.trim().isEmpty || m.startsWith('[AstraTest]')) return;
+    if (m.trim().isEmpty || m.startsWith('[Ouch]')) return;
     final lower = m.toLowerCase();
     final lv = level != 'log' ? level : (lower.contains('error') || lower.contains('exception') ? 'error' : lower.contains('warn') ? 'warn' : 'log');
     logs.push(LogLine(lv, m));
@@ -54,8 +54,8 @@ class Capture {
 }
 
 /// Records every request made through dart:io's HttpClient (package:http, Dio and most clients use it).
-class AstraHttpOverrides extends HttpOverrides {
-  AstraHttpOverrides(this.previous);
+class OuchHttpOverrides extends HttpOverrides {
+  OuchHttpOverrides(this.previous);
   final HttpOverrides? previous;
   @override
   HttpClient createHttpClient(SecurityContext? context) =>
