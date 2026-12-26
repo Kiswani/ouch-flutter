@@ -11,8 +11,7 @@ import 'package:flutter/widgets.dart' as widgets show runApp;
 
 import 'capture.dart';
 
-const _cobalt = Color(0xFF2F55D4);
-const _midnight = Color(0xFF0E1A3D);
+part 'window.dart';
 
 class OuchOptions {
   const OuchOptions({this.appVersion, this.build, this.showButton, this.captureNetwork = true, this.captureLogs = true, this.host = 'https://ouch.dev'});
@@ -53,13 +52,20 @@ class OuchPrivate extends StatelessWidget {
 
 class _Picked {
   _Picked(this.selector, this.text);
+  /// The widget's type and key, for whoever fixes it. Never shown to the person reporting.
   final String selector;
   final String? text;
+
+  /// The words on it, short enough for the sheet.
+  String? get label {
+    final t = (text ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    return t.isEmpty ? null : (t.length > 40 ? '${t.substring(0, 38).trim()}…' : t);
+  }
 }
 
 class Ouch {
   /// This SDK's version (set by sdks/publish.sh).
-  static const version = '0.3.0';
+  static const version = '0.4.0';
 
   Ouch._();
 
@@ -69,6 +75,9 @@ class Ouch {
   static String? _testCase;
   static String? _screen;
   static bool _started = false;
+
+  /// False when the project's plan hides the Ouch name in the report window (Studio).
+  static bool _branded = true;
   static final _shotKey = GlobalKey();
   static final _layerKey = GlobalKey<_LayerState>();
 
@@ -111,6 +120,7 @@ class Ouch {
         fe?.call(d);
       };
     }
+    _readSettings();
     if (options.appVersion != null) {
       _post('/v1/builds', {'key': key, 'platform': _platform, 'version': options.appVersion, 'build': options.build ?? '', 'sdk': 'flutter', 'sdkVersion': Ouch.version}).catchError((_) => <String, dynamic>{});
     }
@@ -169,6 +179,20 @@ class Ouch {
     return OuchSentReport(ref, j['url'] as String?, j['title'] as String?);
   }
 
+  /// Asks Ouch whether this project's plan shows the Ouch name.
+  static Future<void> _readSettings() async {
+    final c = HttpClient();
+    try {
+      final res = await (await c.getUrl(Uri.parse('${_options.host}/v1/config?key=$_key'))).close().timeout(const Duration(seconds: 20));
+      final j = jsonDecode(await res.transform(utf8.decoder).join());
+      if (j is Map && j['badge'] is bool) _branded = j['badge'] as bool;
+    } catch (_) {
+      // Offline: keep what we have.
+    } finally {
+      c.close();
+    }
+  }
+
   static Future<Map<String, dynamic>> _post(String path, Map<String, Object?> body) async {
     final c = HttpClient();
     try {
@@ -183,287 +207,5 @@ class Ouch {
     } finally {
       c.close();
     }
-  }
-}
-
-class _Layer extends StatefulWidget {
-  const _Layer({super.key, required this.child});
-  final Widget child;
-  @override
-  State<_Layer> createState() => _LayerState();
-}
-
-enum _Mode { idle, sheet, picking }
-
-class _LayerState extends State<_Layer> {
-  _Mode mode = _Mode.idle;
-  Uint8List? shot;
-  _Picked? picked;
-  Rect? pickedRect;
-  final text = TextEditingController();
-  bool sending = false;
-  String? error;
-  OuchSentReport? sent;
-  Offset? buttonPos;
-
-  bool get _showButton => Ouch._started && (Ouch._options.showButton ?? (Ouch._key?.startsWith('pk_test_') ?? false));
-
-  Future<void> open() async {
-    if (!Ouch._started || mode != _Mode.idle) return;
-    shot = await capture();
-    setState(() {
-      mode = _Mode.sheet;
-      picked = null;
-      pickedRect = null;
-      sent = null;
-      error = null;
-      text.clear();
-    });
-  }
-
-  void close() => setState(() => mode = _Mode.idle);
-
-  Future<Uint8List?> capture() async {
-    final b = Ouch._shotKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-    if (b == null || !b.hasSize) return null;
-    const ratio = 1.5;
-    final img = await b.toImage(pixelRatio: ratio);
-    final masks = _privateRects(b);
-    ui.Image out = img;
-    if (masks.isNotEmpty) {
-      final rec = ui.PictureRecorder();
-      final c = Canvas(rec);
-      c.drawImage(img, Offset.zero, Paint());
-      final p = Paint()..color = Colors.black;
-      for (final r in masks) {
-        c.drawRect(Rect.fromLTWH(r.left * ratio, r.top * ratio, r.width * ratio, r.height * ratio), p);
-      }
-      out = await rec.endRecording().toImage(img.width, img.height);
-    }
-    final data = await out.toByteData(format: ui.ImageByteFormat.png);
-    return data?.buffer.asUint8List();
-  }
-
-  List<Rect> _privateRects(RenderRepaintBoundary boundary) {
-    final rects = <Rect>[];
-    void visit(Element e) {
-      final w = e.widget;
-      final secret = w is OuchPrivate || (w is EditableText && w.obscureText);
-      if (secret) {
-        final ro = e.renderObject;
-        if (ro is RenderBox && ro.hasSize && ro.attached) {
-          rects.add(MatrixUtils.transformRect(ro.getTransformTo(boundary), Offset.zero & ro.size));
-          return;
-        }
-      }
-      e.visitChildren(visit);
-    }
-
-    Ouch._shotKey.currentContext?.visitChildElements(visit);
-    return rects;
-  }
-
-  void _pickAt(Offset global) {
-    final boundary = Ouch._shotKey.currentContext?.findRenderObject() as RenderBox?;
-    Element? best;
-    Rect? bestRect;
-    void visit(Element e) {
-      final ro = e.renderObject;
-      if (ro is RenderBox && ro.hasSize && ro.attached && boundary != null) {
-        final r = MatrixUtils.transformRect(ro.getTransformTo(boundary), Offset.zero & ro.size);
-        if (!r.contains(boundary.globalToLocal(global))) return;
-        if (_meaningful(e.widget)) {
-          best = e;
-          bestRect = r;
-        }
-      }
-      e.visitChildren(visit);
-    }
-
-    Ouch._shotKey.currentContext?.visitChildElements(visit);
-    if (best != null) {
-      final w = best!.widget;
-      final k = w.key is ValueKey ? '#${(w.key as ValueKey).value}' : '';
-      picked = _Picked('${w.runtimeType}$k', _textOf(best!));
-      pickedRect = bestRect;
-    }
-    setState(() {});
-    Future.delayed(const Duration(milliseconds: 450), () => setState(() => mode = _Mode.sheet));
-  }
-
-  static bool _meaningful(Widget w) =>
-      w is Text || w is RichText || w is ButtonStyleButton || w is IconButton || w is Icon || w is Image || w is ListTile ||
-      w is TextField || w is Checkbox || w is Switch || w is Card || w is Chip || w is InkWell || w is GestureDetector;
-
-  static String? _textOf(Element e) {
-    String? found;
-    void v(Element x) {
-      if (found != null) return;
-      final w = x.widget;
-      if (w is Text && (w.data ?? w.textSpan?.toPlainText() ?? '').isNotEmpty) {
-        found = w.data ?? w.textSpan!.toPlainText();
-        return;
-      }
-      x.visitChildren(v);
-    }
-
-    v(e);
-    return found;
-  }
-
-  Future<void> _send() async {
-    final t = text.text.trim();
-    if (t.length < 3 || sending) return;
-    setState(() {
-      sending = true;
-      error = null;
-    });
-    try {
-      final s = await Ouch._send(t, picked, shot);
-      setState(() => sent = s);
-    } catch (e) {
-      setState(() => error = e.toString().replaceFirst('Exception: ', ''));
-    } finally {
-      setState(() => sending = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
-    return Stack(children: [
-      RepaintBoundary(key: Ouch._shotKey, child: widget.child),
-      if (_showButton && mode == _Mode.idle)
-        Positioned(
-          left: buttonPos?.dx,
-          top: buttonPos?.dy,
-          right: buttonPos == null ? 16 : null,
-          bottom: buttonPos == null ? mq.padding.bottom + 24 : null,
-          child: GestureDetector(
-            onPanUpdate: (d) {
-              final box = context.findRenderObject() as RenderBox;
-              final p = (buttonPos ?? Offset(box.size.width - 120, box.size.height - mq.padding.bottom - 64)) + d.delta;
-              setState(() => buttonPos = p);
-            },
-            child: Material(
-              color: _midnight,
-              shape: const StadiumBorder(),
-              elevation: 6,
-              child: InkWell(
-                customBorder: const StadiumBorder(),
-                onTap: open,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  child: Text('✦  Report', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
-                ),
-              ),
-            ),
-          ),
-        ),
-      if (mode == _Mode.picking)
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (d) => _pickAt(d.globalPosition),
-            child: Container(
-              color: Colors.black12,
-              child: Stack(children: [
-                if (pickedRect != null)
-                  Positioned.fromRect(rect: pickedRect!.inflate(3), child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: _cobalt, width: 2), borderRadius: BorderRadius.circular(6)))),
-                Positioned(
-                  top: mq.padding.top + 16,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(color: _cobalt, borderRadius: BorderRadius.circular(18)),
-                      child: const Text("Tap what's wrong", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15, decoration: TextDecoration.none)),
-                    ),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      if (mode == _Mode.sheet) Positioned.fill(child: Overlay(initialEntries: [OverlayEntry(builder: (_) => _sheet(context))])),
-    ]);
-  }
-
-  Widget _sheet(BuildContext context) {
-    final mq = MediaQuery.of(context);
-    final ready = text.text.trim().length >= 3 && !sending;
-    final nNet = Capture.network.all().length, nLog = Capture.logs.all().length;
-    return Stack(children: [
-      Positioned.fill(child: GestureDetector(onTap: close, child: const ColoredBox(color: Color(0x66000000)))),
-      Align(
-        alignment: Alignment.bottomCenter,
-        child: Padding(
-          padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Material(
-              color: Colors.white,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + mq.padding.bottom),
-                child: sent != null
-                    ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('✓  Sent as ${sent!.ref}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF0E7C66))),
-                        const SizedBox(height: 6),
-                        const Text("Thanks. We'll let you know when it's fixed.", style: TextStyle(color: Color(0xFF5B6270))),
-                        const SizedBox(height: 14),
-                        Align(alignment: Alignment.centerRight, child: TextButton(onPressed: close, child: const Text('Done'))),
-                      ])
-                    : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          const Expanded(child: Text('Report an issue', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
-                          TextButton(onPressed: close, child: const Text('Cancel')),
-                        ]),
-                        const SizedBox(height: 8),
-                        const Text("What's wrong? Point at it", style: TextStyle(fontSize: 12, color: Color(0xFF646B78))),
-                        const SizedBox(height: 6),
-                        InkWell(
-                          onTap: () => setState(() => mode = _Mode.picking),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                            decoration: BoxDecoration(color: _cobalt.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),
-                            child: Text(picked == null ? 'Nothing selected · Point at it' : '${picked!.selector} · Change',
-                                style: TextStyle(fontFamily: 'monospace', fontSize: 13, color: picked == null ? const Color(0xFF646B78) : _cobalt)),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text('What happened?', style: TextStyle(fontSize: 12, color: Color(0xFF646B78))),
-                        const SizedBox(height: 6),
-                        TextField(
-                          controller: text,
-                          minLines: 3,
-                          maxLines: 6,
-                          onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(hintText: 'Say it in your own words', border: OutlineInputBorder()),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(['Attached:', if (shot != null) 'Screenshot ·', if (nNet > 0) '$nNet requests ·', if (nLog > 0) '$nLog log lines ·', 'device details'].join(' '),
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF646B78))),
-                        if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Color(0xFFB42318)))),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 46,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(backgroundColor: _cobalt, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                            onPressed: ready ? _send : null,
-                            child: Text(sending ? 'Sending…' : 'Send report'),
-                          ),
-                        ),
-                      ]),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ]);
   }
 }

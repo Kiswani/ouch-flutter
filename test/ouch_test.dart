@@ -22,10 +22,11 @@ void main() {
   testWidgets('shows the Report button and opens the sheet', (t) async {
     Ouch.start(key: 'pk_test_0123456789abcdef01234567', options: const OuchOptions(captureNetwork: false, captureLogs: false));
     await t.pumpWidget(const MaterialApp(builder: Ouch.builder, home: Scaffold(body: Center(child: Text('Checkout')))));
-    expect(find.text('✦  Report'), findsOneWidget);
+    expect(find.text('Report'), findsOneWidget);
     await t.runAsync(() async => Ouch.showReport());
-    await t.pumpAndSettle();
-    expect(find.text('Report an issue'), findsOneWidget);
-    expect(find.text('Send report'), findsOneWidget);
+    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Where does it hurt?'), findsOneWidget);
+    expect(find.text('Send it'), findsOneWidget);
   });
 }

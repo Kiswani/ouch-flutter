@@ -1,6 +1,6 @@
 name: ouch
 description: In-app bug reporting for Ouch. Testers report from inside your app; a screenshot, requests, logs and device details are attached.
-version: 0.3.0
+version: 0.4.0
 homepage: https://ouch.dev
 repository: https://github.com/Kiswani/ouch-flutter
 topics: [bug-reporting, feedback, testing, uat]
@@ -17,3 +17,23 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+
+flutter:
+  assets:
+    - assets/philosopher.webp
+    - assets/silk.webp
+    - assets/bang.png
+  fonts:
+    - family: OuchDisplay
+      fonts:
+        - asset: fonts/FunnelDisplay-ExtraBold.ttf
+          weight: 800
+    - family: OuchSans
+      fonts:
+        - asset: fonts/FunnelSans-Regular.ttf
+        - asset: fonts/FunnelSans-SemiBold.ttf
+          weight: 600
+    - family: OuchSerif
+      fonts:
+        - asset: fonts/InstrumentSerif-Italic.ttf
+          style: italic
